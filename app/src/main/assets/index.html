@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#16120f">
+<title>Mes recos</title>
+<style>
+/* VOICE: personal, quick, playful but tidy — a pocket list used in seconds.
+   IDEA: a video-store shelf of tickets; each reco a torn ticket stub.
+   PICTURE: the list itself, tabs as coloured shelf labels.
+   COLOUR and TYPE: warm off-black / paper, one tomato accent, a colour per category; Archivo + Inter.
+   LAYOUT: sticky header with tabs, list, add bar fixed at bottom. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#16120f);--card:light-dark(#fff,#221d19);--ink:light-dark(#16120f,#f4efe6);--mute:light-dark(#6e655c,#a39889);--line:light-dark(#e3ddd2,#352e28);--acc:#ff4d2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:16px max(4vw,14px) 0;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;max-width:760px;margin:auto}
+h1{font:800 32px/1.05 Archivo,sans-serif;margin:0;letter-spacing:-.01em}
+h1 span{color:var(--acc)}
+.total{color:var(--mute);font-size:14px;white-space:nowrap}
+.sr{display:flex;gap:8px;max-width:760px;margin:12px auto 0}
+.search{flex:1;display:block;width:100%;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px}
+#sort{flex:none;width:132px;padding:10px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:15px}
+.tab{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:pan-x}
+.tab.hold{transform:scale(.94);transition:transform .4s}
+.tab.plus{font-size:18px;padding:9px 14px;color:var(--mute)}
+.cl{list-style:none;padding:0;margin:0;display:grid;gap:8px;max-height:46vh;overflow:auto}
+.cl li{display:flex;gap:8px;align-items:center}
+.cl input[type=text]{flex:1}
+.cl input[type=color]{flex:none;width:44px;height:44px;padding:2px;border-radius:10px}
+.cl .x{flex:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--acc);font-weight:700}
+.msg{color:var(--acc);font-size:13px;min-height:1em;margin:8px 0 0}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:12px 0;max-width:760px;margin:auto}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:0;border-radius:999px;padding:9px 14px;min-height:40px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-weight:600;font-size:15px;display:flex;gap:6px;align-items:center}
+.tab b{font-weight:500;color:var(--mute);font-size:13px}
+.tab[aria-selected=true]{background:var(--c);color:#16120f;box-shadow:none}
+.tab[aria-selected=true] b{color:#16120f99}
+</style>
+<header>
+  <div class="top"><h1>Mes recos<span>.</span></h1><span class="total" id="total"></span></div>
+  <div class="sr"><input class="search" id="q" type="search" placeholder="Rechercher…" aria-label="Rechercher">
+  <select id="sort" aria-label="Trier"><option value="az">A → Z</option><option value="za">Z → A</option><option value="new">Plus récents</option><option value="old">Plus anciens</option></select></div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</header>
+
+<style>
+main{max-width:760px;margin:auto;padding:14px max(4vw,14px)}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.it{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:6px 6px 6px 0;position:relative;box-shadow:0 1px 0 var(--line);animation:in .25s ease}
+.it::before{content:"";align-self:stretch;width:6px;border-radius:14px 0 0 14px;background:var(--c);flex:none}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+.t{flex:1;font-weight:500;padding:8px 0;overflow-wrap:anywhere;background:none;border:0;text-align:left}
+.cat{font-size:12px;color:var(--mute);display:block;font-weight:500}
+.seen{flex:none;min-width:64px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:600;font-size:14px}
+.seen:active{background:var(--acc);color:#fff;border-color:var(--acc)}
+.empty{text-align:center;color:var(--mute);padding:48px 12px}
+.note{color:var(--mute);font-size:13px;text-align:center;margin:20px 0 0}
+</style>
+<main>
+  <ul class="list" id="list"></ul>
+  <p class="empty" id="empty" hidden></p>
+  <p class="note" id="status"></p>
+</main>
+
+<style>
+.add{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,10px) calc(10px + env(safe-area-inset-bottom))}
+.add form{display:flex;gap:8px;max-width:760px;margin:auto}
+.add input{flex:1;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.add select{flex:none;width:112px;padding:11px 6px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:15px}
+.add button{flex:none;min-width:48px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:700 22px/1 Archivo,sans-serif}
+.toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;gap:12px;align-items:center;z-index:7;max-width:calc(100vw - 24px);box-shadow:0 6px 24px #0004}
+.toast[hidden]{display:none}
+.toast span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toast button{flex:none;border:0;background:transparent;color:var(--acc);font-weight:700;min-height:40px;padding:0 10px}
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 24px));padding:20px}
+dialog::backdrop{background:#0007}
+dialog h2{font:700 20px Archivo,sans-serif;margin:0 0 12px}
+dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+dialog input,dialog select,dialog textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px}
+dialog textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:transparent;font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.del{color:var(--acc);margin-right:auto}
+.tools{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.tools button{border:0;background:none;color:var(--mute);text-decoration:underline;font-size:13px;min-height:40px}
+</style>
+<div class="add"><form id="addf">
+  <input id="newt" placeholder="Ajouter une reco…" aria-label="Titre" autocomplete="off">
+  <select id="newc" aria-label="Catégorie"></select>
+  <button aria-label="Ajouter">+</button>
+</form></div>
+
+<div class="toast" id="toast" hidden><span id="toastt"></span><button id="undo">Annuler</button></div>
+
+<dialog id="ed"><form method="dialog" id="edf">
+  <h2>Modifier</h2>
+  <label for="edt">Titre</label><input id="edt" required>
+  <label for="edc">Catégorie</label><select id="edc"></select>
+  <div class="row"><button type="button" class="btn del" id="edd">Supprimer</button><button type="button" class="btn" id="edx">Fermer</button><button class="btn pri">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="cd"><form method="dialog" id="cdf">
+  <h2>Catégories</h2>
+  <ul class="cl" id="cl"></ul>
+  <label for="cdn">Nouvelle catégorie</label>
+  <div style="display:flex;gap:8px"><input id="cdn" placeholder="Ex. Podcasts" autocomplete="off"><button type="button" class="btn" id="cda">Ajouter</button></div>
+  <p class="msg" id="cdm"></p>
+  <div class="row"><button type="button" class="btn" id="cdx">Annuler</button><button class="btn pri">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="kd"><form method="dialog">
+  <h2 id="kdt"></h2>
+  <p id="kdp" style="margin:0;color:var(--mute);font-size:15px"></p>
+  <div class="row"><button type="button" class="btn" id="kdx">Annuler</button><button type="button" class="btn pri" id="kdd">Supprimer</button></div>
+</form></dialog>
+
+<dialog id="io"><form method="dialog">
+  <h2>Sauvegarde</h2>
+  <p style="margin:0;color:var(--mute);font-size:14px">Copie ce texte pour garder ta liste ailleurs, ou colle une sauvegarde puis « Importer » pour remplacer la liste.</p>
+  <label for="iot">Liste</label><textarea id="iot" spellcheck="false"></textarea>
+  <div class="row"><button type="button" class="btn" id="ioc">Copier</button><button type="button" class="btn" id="ioi">Importer</button><button type="button" class="btn pri" id="iox">Fermer</button></div>
+</form></dialog>
+
+<script>
+{
+const DEF=[
+ {k:'series',n:'Séries',c:'#ff8a5c'},
+ {k:'films',n:'Films',c:'#ffd23f'},
+ {k:'docs',n:'Documentaires',c:'#7ed6a5'},
+ {k:'livres',n:'Livres',c:'#8fb8ff'},
+ {k:'bd',n:'BD',c:'#d7a6ff'},
+ {k:'jeux',n:'Jeux vidéo',c:'#5fd3e0'},
+ {k:'musique',n:'Musique',c:'#ff9fc8'}];
+const PAL=['#ff8a5c','#ffd23f','#7ed6a5','#8fb8ff','#d7a6ff','#5fd3e0','#ff9fc8','#c6e86b','#f7a34b','#b0a8ff'];
+const INIT={"cats": [{"c": "#ff8a5c", "k": "series", "n": "Séries"}, {"c": "#ffd23f", "k": "films", "n": "Films"}, {"c": "#7ed6a5", "k": "docs", "n": "Documentaires"}, {"c": "#8fb8ff", "k": "livres", "n": "Livres"}, {"c": "#d7a6ff", "k": "bd", "n": "BD"}, {"c": "#5fd3e0", "k": "jeux", "n": "Jeux vidéo"}], "items": [{"a": 2, "c": "series", "id": "s01", "t": "WandaVision"}, {"a": 3, "c": "series", "id": "s02", "t": "Extrapolations"}, {"a": 4, "c": "series", "id": "s03", "t": "The Playlist"}, {"a": 5, "c": "series", "id": "s04", "t": "The Curse"}, {"a": 6, "c": "series", "id": "s05", "t": "The Diplomat"}, {"a": 7, "c": "series", "id": "s06", "t": "Platonic"}, {"a": 8, "c": "series", "id": "s07", "t": "Rematch"}, {"a": 9, "c": "series", "id": "s08", "t": "Trepalium (Arte)"}, {"a": 10, "c": "series", "id": "s09", "t": "Astérix et Obélix : Le Combat des chefs"}, {"a": 11, "c": "series", "id": "s10", "t": "Iris"}, {"a": 12, "c": "series", "id": "s11", "t": "Jury Duty"}, {"a": 13, "c": "series", "id": "s12", "t": "Loup-Garou"}, {"a": 14, "c": "series", "id": "s13", "t": "The Devil's Plan"}, {"a": 15, "c": "series", "id": "s14", "t": "Jack Ryan"}, {"a": 16, "c": "series", "id": "s15", "t": "Constellation"}, {"a": 17, "c": "series", "id": "s16", "t": "Solar Opposites"}, {"a": 18, "c": "series", "id": "s17", "t": "Bloodline"}, {"a": 19, "c": "series", "id": "s18", "t": "Widow's Bay"}, {"a": 20, "c": "series", "id": "s19", "t": "Love, Death & Robots"}, {"a": 21, "c": "series", "id": "s20", "t": "Conan O'Brien (saison 3)"}, {"a": 22, "c": "series", "id": "s21", "t": "DTF St. Louis"}, {"a": 23, "c": "series", "id": "s22", "t": "Lanterns"}, {"a": 24, "c": "films", "id": "s23", "t": "La Grande Bellezza"}, {"a": 25, "c": "films", "id": "s24", "t": "Un monde plus grand"}, {"a": 26, "c": "films", "id": "s25", "t": "L'Amour et les forêts"}, {"a": 27, "c": "films", "id": "s26", "t": "Sur les chemins noirs"}, {"a": 28, "c": "films", "id": "s27", "t": "L'Attachement"}, {"a": 29, "c": "films", "id": "s28", "t": "L'Âme idéale"}, {"a": 30, "c": "films", "id": "s29", "t": "Le Mage du Kremlin (The Wizard of the Kremlin)"}, {"a": 31, "c": "films", "id": "s30", "t": "The Social Reckoning"}, {"a": 32, "c": "docs", "id": "s31", "t": "Vivant – Yann Arthus-Bertrand"}, {"a": 33, "c": "docs", "id": "s32", "t": "Wild Wild Country"}, {"a": 34, "c": "docs", "id": "s33", "t": "Fucking Kassovitz"}, {"a": 35, "c": "docs", "id": "s34", "t": "Wilding"}, {"a": 36, "c": "docs", "id": "s35", "t": "Some Kind of Heaven"}, {"a": 37, "c": "docs", "id": "s36", "t": "Spermworld"}, {"a": 38, "c": "livres", "id": "s37", "t": "L'amour c'est surcoté"}, {"a": 39, "c": "livres", "id": "s38", "t": "Voitures – Aurélien Bigo"}, {"a": 40, "c": "livres", "id": "s39", "t": "L'Hypothèse K – Aurélien Barrau"}, {"a": 41, "c": "livres", "id": "s40", "t": "La Maison des feuilles"}, {"a": 42, "c": "livres", "id": "s41", "t": "Tout pour tout le monde"}, {"a": 43, "c": "livres", "id": "s42", "t": "Bernard Werber – dernier livre"}, {"a": 44, "c": "livres", "id": "s43", "t": "Tuer le temps – Paul Joubert"}, {"a": 45, "c": "bd", "id": "s44", "t": "Batman : White Knight"}, {"a": 46, "c": "jeux", "id": "s45", "t": "Rage 2"}, {"a": 47, "c": "jeux", "id": "s46", "t": "No, I'm Not a Human"}, {"a": 1796593479478, "c": "series", "id": "mxcddcty7ecpw", "t": "The dropout"}, {"a": 1797360745733, "c": "films", "id": "mxp26j9h7i3io", "t": "The man from earth"}]};
+const LS='recos-offline-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const hex=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#cccccc';
+let items=null,cats=DEF.slice(),CN={},tab='series',sort='az',ref=null,writing=Promise.resolve(),last=null,tt=0;
+try{tab=localStorage.getItem(LS+'-tab')||tab;sort=localStorage.getItem(LS+'-sort')||sort}catch(e){}
+$('sort').value=sort;
+function setCats(a){cats=Array.isArray(a)&&a.length?a.filter(c=>c&&typeof c.k==='string'&&typeof c.n==='string').map(c=>({k:c.k.slice(0,40),n:c.n.slice(0,40),c:hex(c.c)})):DEF.slice();if(!cats.length)cats=DEF.slice();CN=Object.fromEntries(cats.map(c=>[c.k,c]));if(!CN[tab])tab=cats[0].k;opts()}
+const clean=a=>Array.isArray(a)?a.filter(x=>x&&typeof x.t==='string'&&CN[x.c]).map((x,i)=>({id:String(x.id||uid()),t:x.t.slice(0,200),c:x.c,a:Number(x.a)||i+1})):[];
+setCats(DEF);
+try{const c=JSON.parse(localStorage.getItem(LS));if(c&&c.items){setCats(c.cats);items=clean(c.items)}else if(Array.isArray(c))items=clean(c)}catch(e){}
+
+function cache(){try{localStorage.setItem(LS,JSON.stringify({items,cats}))}catch(e){}}
+function save(){cache();render();if(!ref)return;const body={items:items.map(x=>({...x})),cats:cats.map(x=>({...x}))};writing=writing.then(()=>ref.set(body)).catch(e=>{})}
+function opts(){const o=cats.map(c=>`<option value="${esc(c.k)}">${esc(c.n)}</option>`).join('');$('newc').innerHTML=o;$('edc').innerHTML=o}
+
+function showTab(){const nb=$('tabs').querySelector('[aria-selected=true]');if(nb)nb.scrollIntoView({inline:'center',block:'nearest'})}
+const SORTS={
+ az:(a,b)=>a.t.localeCompare(b.t,'fr',{sensitivity:'base'}),
+ za:(a,b)=>b.t.localeCompare(a.t,'fr',{sensitivity:'base'}),
+ new:(a,b)=>b.a-a.a,
+ old:(a,b)=>a.a-b.a};
+
+function render(){
+  const list=items||[];const q=$('q').value.trim().toLowerCase();
+  $('total').textContent=list.length+' reco'+(list.length>1?'s':'');
+  $('tabs').innerHTML=cats.map(c=>`<button class="tab" role="tab" style="--c:${hex(c.c)}" data-k="${esc(c.k)}" aria-selected="${!q&&c.k===tab}">${esc(c.n)} <b>${list.filter(x=>x.c===c.k).length}</b></button>`).join('')+'<button class="tab plus" id="mc" aria-label="Gérer les catégories">＋</button>';
+  const shown=q?list.filter(x=>x.t.toLowerCase().includes(q)):list.filter(x=>x.c===tab);
+  shown.sort(SORTS[sort]||SORTS.az);
+  $('list').innerHTML=shown.map(x=>`<li class="it" style="--c:${hex(CN[x.c].c)}"><button class="t" data-e="${esc(x.id)}">${esc(x.t)}${q?`<span class="cat">${esc(CN[x.c].n)}</span>`:''}</button><button class="seen" data-s="${esc(x.id)}">Vu ✓</button></li>`).join('');
+  const em=$('empty');em.hidden=!!shown.length||items===null;
+  em.textContent=q?'Aucun résultat.':'Rien ici pour l’instant. Ajoute une reco en bas.';
+  if(items===null)$('status').textContent='Chargement…';
+  if(!q)$('newc').value=tab;
+}
+
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;if(held){held=false;return}if(b.id==='mc'){openCats();return}tab=b.dataset.k;$('q').value='';try{localStorage.setItem(LS+'-tab',tab)}catch(e){}render();const nb=$('tabs').querySelector(`[aria-selected=true]`);if(nb)nb.scrollIntoView({inline:'center',block:'nearest'})};
+$('q').oninput=render;
+$('sort').onchange=()=>{sort=$('sort').value;try{localStorage.setItem(LS+'-sort',sort)}catch(e){}render()};
+
+$('list').onclick=e=>{
+  const s=e.target.closest('[data-s]');
+  if(s){const i=items.findIndex(x=>x.id===s.dataset.s);if(i<0)return;last={x:items[i],i};items.splice(i,1);save();toast('« '+last.x.t+' » retiré');return}
+  const ed=e.target.closest('[data-e]');if(ed)openEd(ed.dataset.e);
+};
+function toast(m){$('toastt').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('toast').hidden=true;last=null},5000)}
+$('undo').onclick=()=>{if(!last)return;if(last.f)last.f();else items.splice(Math.min(last.i,items.length),0,last.x);last=null;$('toast').hidden=true;save()};
+
+$('addf').onsubmit=e=>{e.preventDefault();const t=$('newt').value.trim();if(!t||!items)return;const c=$('newc').value;items.push({id:uid(),t,c,a:Date.now()});$('newt').value='';tab=c;$('q').value='';save();showTab()};
+
+let edId=null;
+function openEd(id){const x=items.find(y=>y.id===id);if(!x)return;edId=id;$('edt').value=x.t;$('edc').value=x.c;$('ed').showModal()}
+$('edf').onsubmit=e=>{const x=items.find(y=>y.id===edId);const t=$('edt').value.trim();if(x&&t){x.t=t;x.c=$('edc').value;save()}};
+$('edx').onclick=()=>$('ed').close();
+$('edd').onclick=()=>{const i=items.findIndex(y=>y.id===edId);if(i>=0){last={x:items[i],i};items.splice(i,1);save();toast('« '+last.x.t+' » supprimé')}$('ed').close()};
+
+/* Appui long sur un onglet */
+let held=false,ht=0,hb=null,hx=0,hy=0,delK=null;
+const endHold=()=>{clearTimeout(ht);if(hb)hb.classList.remove('hold');hb=null};
+$('tabs').addEventListener('pointerdown',e=>{const b=e.target.closest('.tab[data-k]');if(!b)return;held=false;hb=b;hx=e.clientX;hy=e.clientY;b.classList.add('hold');ht=setTimeout(()=>{held=true;endHold();try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}askDel(b.dataset.k)},550)});
+$('tabs').addEventListener('pointermove',e=>{if(hb&&Math.hypot(e.clientX-hx,e.clientY-hy)>10)endHold()});
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('tabs').addEventListener(t,endHold));
+$('tabs').addEventListener('contextmenu',e=>{if(e.target.closest('.tab[data-k]'))e.preventDefault()});
+function askDel(k){const c=CN[k];if(!c)return;delK=k;const n=(items||[]).filter(x=>x.c===k).length;$('kdt').textContent='Supprimer « '+c.n+' » ?';$('kdp').textContent=cats.length<2?'Il faut garder au moins une catégorie.':n?(n>1?`Ses ${n} recos seront supprimées aussi.`:'Sa reco sera supprimée aussi.'):'Cette catégorie est vide.';$('kdd').hidden=cats.length<2;$('kd').showModal()}
+function delCat(k){const ci=cats.findIndex(c=>c.k===k);if(ci<0||cats.length<2)return;const oc=cats.slice(),oi=items.slice(),name=cats[ci].n;items=items.filter(x=>x.c!==k);setCats(cats.filter(c=>c.k!==k));last={f:()=>{setCats(oc);items=oi;tab=k}};save();showTab();toast('« '+name+' » supprimée')}
+$('kdx').onclick=()=>$('kd').close();
+$('kdd').onclick=()=>{$('kd').close();if(delK)delCat(delK)};
+
+/* Catégories */
+let draft=[];
+function drawCats(){$('cl').innerHTML=draft.map((c,i)=>{const n=(items||[]).filter(x=>x.c===c.k).length;return `<li><input type="color" value="${hex(c.c)}" data-ci="${i}" aria-label="Couleur"><input type="text" value="${esc(c.n)}" data-ni="${i}" aria-label="Nom"><button type="button" class="x" data-di="${i}" aria-label="Supprimer ${esc(c.n)}" title="${n} reco(s)">✕</button></li>`}).join('');$('cdm').textContent=''}
+function openCats(){draft=cats.map(c=>({...c}));$('cdn').value='';drawCats();$('cd').showModal()}
+$('cl').oninput=e=>{const t=e.target;if(t.dataset.ci)draft[+t.dataset.ci].c=t.value;if(t.dataset.ni)draft[+t.dataset.ni].n=t.value};
+$('cl').onclick=e=>{const b=e.target.closest('[data-di]');if(!b)return;const c=draft[+b.dataset.di];const n=(items||[]).filter(x=>x.c===c.k).length;if(n&&b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='OK ?';$('cdm').textContent=`« ${c.n} » contient ${n} reco${n>1?'s':''} : appuie sur « OK ? » pour la supprimer avec ses recos.`;return}if(draft.length<2){$('cdm').textContent='Il faut garder au moins une catégorie.';return}draft.splice(+b.dataset.di,1);drawCats()};
+$('cda').onclick=()=>{const n=$('cdn').value.trim();if(!n)return;if(draft.some(c=>c.n.toLowerCase()===n.toLowerCase())){$('cdm').textContent='Cette catégorie existe déjà.';return}draft.push({k:'c'+uid(),n,c:PAL[draft.length%PAL.length]});$('cdn').value='';drawCats()};
+$('cdn').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('cda').click()}};
+$('cdx').onclick=()=>$('cd').close();
+$('cdf').onsubmit=()=>{const pend=$('cdn').value.trim();if(pend&&!draft.some(c=>c.n.toLowerCase()===pend.toLowerCase()))draft.push({k:'c'+uid(),n:pend,c:PAL[draft.length%PAL.length]});draft.forEach(c=>{c.n=c.n.trim()||'Sans nom'});const keep=new Set(draft.map(c=>c.k));if(items&&items.some(x=>!keep.has(x.c))){const oc=cats.slice(),oi=items.slice();items=items.filter(x=>keep.has(x.c));last={f:()=>{setCats(oc);items=oi}};toast('Catégorie supprimée')}const added=draft.find(c=>!CN[c.k]);setCats(draft);if(added)tab=added.k;save();showTab()};
+
+/* Sauvegarde */
+const tools=document.createElement('div');tools.className='tools';tools.innerHTML='<button id="bk">Sauvegarde / import</button>';$('status').after(tools);
+$('bk').onclick=()=>{$('iot').value=(items||[]).map(x=>CN[x.c].n+' | '+x.t).join('\n');$('io').showModal()};
+$('iox').onclick=()=>$('io').close();
+$('ioc').onclick=async()=>{try{if(window.AndroidApp){AndroidApp.copy($('iot').value)}else{await navigator.clipboard.writeText($('iot').value)}$('ioc').textContent='Copié ✓'}catch(e){$('iot').select();$('ioc').textContent='Sélectionné, copie à la main'}};
+$('ioi').onclick=()=>{const out=[];const nc=cats.map(c=>({...c}));const by=()=>Object.fromEntries(nc.map(c=>[c.n.toLowerCase(),c.k]));let map=by();const now=Date.now();for(const l of $('iot').value.split('\n')){const m=l.split('|');if(m.length<2)continue;const cn=m[0].trim();const t=m.slice(1).join('|').trim();if(!cn||!t)continue;if(!map[cn.toLowerCase()]){nc.push({k:'c'+uid(),n:cn,c:PAL[nc.length%PAL.length]});map=by()}out.push({id:uid(),t,c:map[cn.toLowerCase()],a:now+out.length})}if(!out.length){$('ioi').textContent='Format non reconnu';return}setCats(nc);items=out;$('io').close();save()};
+
+render();
+
+if(items===null){setCats(INIT.cats);items=clean(INIT.items);cache()}
+$('status').textContent='';render();
+}
+
+</script>
+</body>
+</html>
