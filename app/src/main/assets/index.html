@@ -135,15 +135,20 @@ dialog textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
 </form></dialog>
 
 <script>
-/* Thème selon le soleil : sombre entre le coucher et le lever, calculé sur le téléphone (Bordeaux, sans réseau ni localisation) */
-const LAT=44.84,LON=-0.58;
+/* Thème selon le soleil : sombre entre le coucher et le lever, calculé sur le téléphone
+   à la dernière position connue du téléphone (sans réseau). Sans position : dernière connue, sinon Bordeaux. */
+let LAT=44.84,LON=-0.58;
+function where(){let p='';try{p=window.AndroidApp?AndroidApp.location():''}catch(e){}
+  if(!p){try{p=localStorage.getItem('recos-pos')||''}catch(e){}}else{try{localStorage.setItem('recos-pos',p)}catch(e){}}
+  const [a,b]=p.split(',').map(Number);if(isFinite(a)&&isFinite(b)&&p){LAT=a;LON=b}}
 function sunTimes(d){const rad=Math.PI/180,start=Date.UTC(d.getFullYear(),0,1),n=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-start)/864e5)+1;
   const g=2*Math.PI/365*(n-1),eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g)),
   dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g),
-  ha=Math.acos(Math.cos(90.833*rad)/(Math.cos(LAT*rad)*Math.cos(dec))-Math.tan(LAT*rad)*Math.tan(dec))/rad,
+  ha=Math.acos(Math.max(-1,Math.min(1,Math.cos(90.833*rad)/(Math.cos(LAT*rad)*Math.cos(dec))-Math.tan(LAT*rad)*Math.tan(dec))))/rad,
   noon=720-4*LON-eq,day=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
   return{rise:day+(noon-4*ha)*6e4,set:day+(noon+4*ha)*6e4}}
-function applyTheme(){const now=new Date(),t0=sunTimes(now),dark=now.getTime()<t0.rise||now.getTime()>=t0.set;const t=dark?'dark':'light';if(document.documentElement.dataset.theme!==t){document.documentElement.dataset.theme=t;try{window.AndroidApp&&AndroidApp.setDark(dark)}catch(e){}}}
+window.applyTheme=applyTheme;
+function applyTheme(){where();const now=new Date(),n=now.getTime(),dark=![-1,0,1].some(k=>{const t=sunTimes(new Date(n+k*864e5));return n>=t.rise&&n<t.set});const t=dark?'dark':'light';if(document.documentElement.dataset.theme!==t){document.documentElement.dataset.theme=t;try{window.AndroidApp&&AndroidApp.setDark(dark)}catch(e){}}}
 applyTheme();setInterval(applyTheme,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyTheme()});
 
 {
