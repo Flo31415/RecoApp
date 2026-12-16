@@ -53,6 +53,20 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
+        public void setDark(boolean dark) {
+            runOnUiThread(() -> {
+                int bg = Color.parseColor(dark ? "#16120F" : "#F4F1EA");
+                web.setBackgroundColor(bg);
+                getWindow().setStatusBarColor(bg);
+                getWindow().setNavigationBarColor(bg);
+                int flags = web.getSystemUiVisibility();
+                if (dark) flags &= ~(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                else flags |= android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                web.setSystemUiVisibility(flags);
+            });
+        }
+
+        @JavascriptInterface
         public void copy(String text) {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Mes recos", text));

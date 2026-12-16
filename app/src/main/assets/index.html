@@ -11,8 +11,9 @@
    PICTURE: the list itself, tabs as coloured shelf labels.
    COLOUR and TYPE: warm off-black / paper, one tomato accent, a colour per category; Archivo + Inter.
    LAYOUT: sticky header with tabs, list, add bar fixed at bottom. */
-:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#16120f);--card:light-dark(#fff,#221d19);--ink:light-dark(#16120f,#f4efe6);--mute:light-dark(#6e655c,#a39889);--line:light-dark(#e3ddd2,#352e28);--acc:#ff4d2e}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:#f4f1ea;--card:#fff;--ink:#16120f;--mute:#6e655c;--line:#e3ddd2;--acc:#ff4d2e}
+:root[data-theme=dark]{color-scheme:dark;--bg:#16120f;--card:#221d19;--ink:#f4efe6;--mute:#a39889;--line:#352e28}
+body{transition:background-color .4s,color .4s}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -134,6 +135,11 @@ dialog textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
 </form></dialog>
 
 <script>
+/* Thème selon l'heure : sombre de 20 h à 7 h */
+const NIGHT_FROM=20,NIGHT_TO=7;
+function applyTheme(){const h=new Date().getHours(),dark=h>=NIGHT_FROM||h<NIGHT_TO;const t=dark?'dark':'light';if(document.documentElement.dataset.theme!==t){document.documentElement.dataset.theme=t;try{window.AndroidApp&&AndroidApp.setDark(dark)}catch(e){}}}
+applyTheme();setInterval(applyTheme,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyTheme()});
+
 {
 const DEF=[
  {k:'series',n:'Séries',c:'#ff8a5c'},
