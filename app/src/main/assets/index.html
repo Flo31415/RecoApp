@@ -127,6 +127,15 @@ dialog textarea{min-height:140px;font:13px/1.4 ui-monospace,monospace}
   <div class="row"><button type="button" class="btn" id="kdx">Annuler</button><button type="button" class="btn pri" id="kdd">Supprimer</button></div>
 </form></dialog>
 
+<dialog id="sy"><form method="dialog" id="syf">
+  <h2>Sauvegarde en ligne</h2>
+  <p style="margin:0;color:var(--mute);font-size:14px">Ta liste est copiée automatiquement dans un dépôt GitHub privé à chaque changement, dès qu’il y a du réseau.</p>
+  <label for="syr">Dépôt privé (compte/nom)</label><input id="syr" placeholder="Flo31415/RecoApp-sauvegarde" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label for="syt">Jeton GitHub</label><input id="syt" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="msg" id="sym"></p>
+  <div class="row"><button type="button" class="btn del" id="syo">Désactiver</button><button type="button" class="btn" id="syg">Restaurer</button><button type="button" class="btn" id="syx">Fermer</button><button type="button" class="btn pri" id="sys">Enregistrer</button></div>
+</form></dialog>
+
 <dialog id="io"><form method="dialog">
   <h2>Sauvegarde</h2>
   <p style="margin:0;color:var(--mute);font-size:14px">Copie ce texte pour garder ta liste ailleurs, ou colle une sauvegarde puis « Importer » pour remplacer la liste.</p>
@@ -176,7 +185,7 @@ setCats(DEF);
 try{const c=JSON.parse(localStorage.getItem(LS));if(c&&c.items){setCats(c.cats);items=clean(c.items)}else if(Array.isArray(c))items=clean(c)}catch(e){}
 
 function cache(){try{localStorage.setItem(LS,JSON.stringify({items,cats}))}catch(e){}}
-function save(){cache();render();if(!ref)return;const body={items:items.map(x=>({...x})),cats:cats.map(x=>({...x}))};writing=writing.then(()=>ref.set(body)).catch(e=>{})}
+function save(){cache();render();try{syncSoon()}catch(e){}if(!ref)return;const body={items:items.map(x=>({...x})),cats:cats.map(x=>({...x}))};writing=writing.then(()=>ref.set(body)).catch(e=>{})}
 function opts(){const o=cats.map(c=>`<option value="${esc(c.k)}">${esc(c.n)}</option>`).join('');$('newc').innerHTML=o;$('edc').innerHTML=o}
 
 function showTab(){const nb=$('tabs').querySelector('[aria-selected=true]');if(nb)nb.scrollIntoView({inline:'center',block:'nearest'})}
@@ -243,7 +252,49 @@ $('cdx').onclick=()=>$('cd').close();
 $('cdf').onsubmit=()=>{const pend=$('cdn').value.trim();if(pend&&!draft.some(c=>c.n.toLowerCase()===pend.toLowerCase()))draft.push({k:'c'+uid(),n:pend,c:PAL[draft.length%PAL.length]});draft.forEach(c=>{c.n=c.n.trim()||'Sans nom'});const keep=new Set(draft.map(c=>c.k));if(items&&items.some(x=>!keep.has(x.c))){const oc=cats.slice(),oi=items.slice();items=items.filter(x=>keep.has(x.c));last={f:()=>{setCats(oc);items=oi}};toast('Catégorie supprimée')}const added=draft.find(c=>!CN[c.k]);setCats(draft);if(added)tab=added.k;save();showTab()};
 
 /* Sauvegarde */
-const tools=document.createElement('div');tools.className='tools';tools.innerHTML='<button id="bk">Sauvegarde / import</button>';$('status').after(tools);
+const tools=document.createElement('div');tools.className='tools';tools.innerHTML='<button id="bk">Sauvegarde / import</button><button id="sy-open">Sauvegarde en ligne</button>';$('status').after(tools);
+
+/* Sauvegarde automatique en ligne (dépôt GitHub privé) */
+const SK='recos-sync',FILE='recos.json';
+let sy={repo:'',token:'',sha:null,last:0,dirty:false};try{Object.assign(sy,JSON.parse(localStorage.getItem(SK))||{})}catch(e){}
+const keepSy=()=>{try{localStorage.setItem(SK,JSON.stringify(sy))}catch(e){}};
+const b64e=t=>btoa(unescape(encodeURIComponent(t))),b64d=t=>decodeURIComponent(escape(atob(t.replace(/\s/g,''))));
+const api=(path,opt={})=>fetch('https://api.github.com/repos/'+sy.repo+'/contents/'+path,{...opt,headers:{Authorization:'Bearer '+sy.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(opt.headers||{})}});
+const hhmm=t=>new Date(t).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function syStatus(m){const el=$('sy-open');if(!el)return;el.textContent=!sy.token?'Sauvegarde en ligne : désactivée':m||(sy.dirty?'Sauvegarde en ligne : en attente de réseau':sy.last?'Sauvegardé en ligne · '+hhmm(sy.last):'Sauvegarde en ligne')}
+let syT=0,syBusy=false;
+function syncSoon(){if(!sy.token)return;sy.dirty=true;keepSy();syStatus();clearTimeout(syT);syT=setTimeout(syncNow,2500)}
+async function remote(){const r=await api(FILE);if(r.status===404)return null;if(!r.ok)throw new Error('http '+r.status);const j=await r.json();return{sha:j.sha,data:JSON.parse(b64d(j.content))}}
+async function syncNow(force){if(!sy.token||syBusy||(!sy.dirty&&!force)||!items)return;syBusy=true;syStatus('Sauvegarde en ligne…');
+  try{const body=JSON.stringify({app:'Mes recos',saved:new Date().toISOString(),cats,items},null,1);
+    for(let k=0;k<2;k++){const r=await api(FILE,{method:'PUT',body:JSON.stringify({message:'Sauvegarde '+new Date().toISOString().slice(0,16),content:b64e(body),...(sy.sha?{sha:sy.sha}:{})})});
+      if(r.ok){sy.sha=(await r.json()).content.sha;sy.dirty=false;sy.last=Date.now();break}
+      if(r.status===409||r.status===422){const cur=await remote();sy.sha=cur?cur.sha:null;continue}
+      if(r.status===401||r.status===403||r.status===404){syStatus('Sauvegarde en ligne : jeton ou dépôt refusé');syBusy=false;keepSy();return}
+      throw new Error('http '+r.status)}
+  }catch(e){}finally{syBusy=false;keepSy();syStatus()}}
+window.addEventListener('online',()=>syncNow());document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow()});setInterval(()=>syncNow(),120000);
+$('sy-open').onclick=()=>{$('syr').value=sy.repo||'Flo31415/RecoApp-sauvegarde';$('syt').value=sy.token?'••••••••':'';$('sym').textContent=sy.token?'Activée. Laisse le jeton tel quel pour le garder.':'';$('syo').hidden=!sy.token;$('syg').hidden=!sy.token;$('sy').showModal()};
+$('syx').onclick=()=>$('sy').close();
+$('sys').onclick=async()=>{const repo=$('syr').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),tk=$('syt').value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){$('sym').textContent='Écris le dépôt sous la forme compte/nom.';return}
+  const old={...sy};sy.repo=repo;if(tk&&tk!=='••••••••')sy.token=tk;if(!sy.token){$('sym').textContent='Colle ton jeton GitHub.';return}
+  $('sym').textContent='Vérification…';
+  try{const r=await fetch('https://api.github.com/repos/'+repo,{headers:{Authorization:'Bearer '+sy.token,Accept:'application/vnd.github+json'}});
+    if(!r.ok){Object.assign(sy,old);$('sym').textContent=r.status===404?'Dépôt introuvable avec ce jeton.':'Jeton refusé ('+r.status+').';return}
+    const j=await r.json();if(!j.private){Object.assign(sy,old);$('sym').textContent='Ce dépôt est public : choisis un dépôt privé pour ta liste.';return}
+    if(old.repo!==repo)sy.sha=null;const cur=await remote();sy.sha=cur?cur.sha:null;
+    if(cur&&cur.data&&Array.isArray(cur.data.items)&&!old.token){keepSy();$('sym').textContent='Une sauvegarde existe déjà ('+cur.data.items.length+' recos). Touche « Restaurer » pour la récupérer, ou « Enregistrer » à nouveau pour la remplacer par ce téléphone.';$('syo').hidden=false;$('syg').hidden=false;old.token=sy.token;return}
+    sy.dirty=true;keepSy();await syncNow(true);$('sym').textContent=sy.dirty?'Activée, la sauvegarde partira dès qu’il y aura du réseau.':'Activée : liste sauvegardée.';$('syo').hidden=false;$('syg').hidden=false;
+  }catch(e){Object.assign(sy,old);$('sym').textContent='Pas de réseau : réessaie quand tu es connecté.'}};
+let syConfirm=false;
+$('syg').onclick=async()=>{if(!syConfirm){syConfirm=true;$('syg').textContent='Confirmer ?';$('sym').textContent='La liste de ce téléphone sera remplacée par la sauvegarde en ligne.';return}
+  syConfirm=false;$('syg').textContent='Restaurer';$('sym').textContent='Récupération…';
+  try{const cur=await remote();if(!cur||!Array.isArray(cur.data.items)){$('sym').textContent='Aucune sauvegarde dans ce dépôt.';return}
+    sy.sha=cur.sha;if(Array.isArray(cur.data.cats))setCats(cur.data.cats);items=clean(cur.data.items);cache();render();sy.dirty=false;sy.last=Date.now();keepSy();syStatus();$('sym').textContent=items.length+' recos récupérées.'}
+  catch(e){$('sym').textContent='Impossible de récupérer la sauvegarde (réseau ou jeton).'}};
+$('syo').onclick=()=>{sy={repo:sy.repo,token:'',sha:null,last:0,dirty:false};keepSy();syStatus();$('sy').close()};
+syStatus();syncNow();
 $('bk').onclick=()=>{$('iot').value=(items||[]).map(x=>CN[x.c].n+' | '+x.t).join('\n');$('io').showModal()};
 $('iox').onclick=()=>$('io').close();
 $('ioc').onclick=async()=>{try{if(window.AndroidApp){AndroidApp.copy($('iot').value)}else{await navigator.clipboard.writeText($('iot').value)}$('ioc').textContent='Copié ✓'}catch(e){$('iot').select();$('ioc').textContent='Sélectionné, copie à la main'}};
